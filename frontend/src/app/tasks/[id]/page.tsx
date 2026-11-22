@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/input';
 import { Badge, Skeleton } from '@/components/ui/badge';
 import { FileUploader } from '@/components/ui/file-uploader';
+import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import {
   ClassTargetBadge,
   ReviewStatusBadge,
@@ -42,6 +43,7 @@ export default function StudentTaskDetailPage() {
   const [revisionFiles, setRevisionFiles] = React.useState<File[]>([]);
   const [revisionNotes, setRevisionNotes] = React.useState('');
   const [submittingRevision, setSubmittingRevision] = React.useState(false);
+  const [previewIndex, setPreviewIndex] = React.useState<number | null>(null);
 
   const loadAssignment = React.useCallback(async () => {
     setLoading(true);
@@ -298,21 +300,26 @@ export default function StudentTaskDetailPage() {
                               File Terkirim ({assignment.student_submission.files.length})
                             </p>
                             <ul className="space-y-1.5">
-                              {assignment.student_submission.files.map((file) => (
+                              {assignment.student_submission.files.map((file, idx) => (
                                 <li
                                   key={file.id}
                                   className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"
                                 >
-                                  <span className="flex min-w-0 items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewIndex(idx)}
+                                    className="flex min-w-0 items-center gap-2 text-left hover:text-indigo-600 cursor-pointer"
+                                  >
                                     <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                                    <span className="truncate font-medium text-slate-800">
+                                    <span className="truncate font-medium text-slate-800 hover:text-indigo-600">
                                       {file.original_name}
                                     </span>
-                                  </span>
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDownloadOwnFile(file)}
                                     className="shrink-0 font-mono text-[11px] text-indigo-600 hover:underline cursor-pointer"
+                                    title="Unduh file"
                                   >
                                     {formatFileSize(file.file_size)}
                                   </button>
@@ -368,6 +375,14 @@ export default function StudentTaskDetailPage() {
           </div>
         )}
       </div>
+      <FilePreviewModal
+        open={previewIndex !== null}
+        onClose={() => setPreviewIndex(null)}
+        files={assignment?.student_submission?.files || []}
+        initialIndex={previewIndex ?? 0}
+        apiClient={publicApi}
+        endpointPrefix="public"
+      />
     </StudentShell>
   );
 }

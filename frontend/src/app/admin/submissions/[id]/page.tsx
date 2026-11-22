@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import {
   ArrowLeft,
   Download,
+  Eye,
   FileText,
   FileArchive,
   CheckCircle2,
@@ -20,12 +21,19 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/badge';
+import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { ReviewStatusBadge, TimelinessBadge } from '@/components/ui/status-badges';
 import { adminApi, extractApiError } from '@/lib/api';
 import { formatDateTime, formatFileSize } from '@/lib/utils';
 import type { Submission, SubmissionFile } from '@/types';
 
-function AuthenticatedImagePreview({ file }: { file: SubmissionFile }) {
+function AuthenticatedImagePreview({
+  file,
+  onClick,
+}: {
+  file: SubmissionFile;
+  onClick: () => void;
+}) {
   const [src, setSrc] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -58,14 +66,23 @@ function AuthenticatedImagePreview({ file }: { file: SubmissionFile }) {
   }
 
   return (
-    <a href={src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-slate-200">
+    <button
+      type="button"
+      onClick={onClick}
+      className="group relative block w-full overflow-hidden rounded-lg border border-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={file.original_name}
-        className="h-44 w-full object-cover transition-transform hover:scale-105"
+        className="h-44 w-full object-cover transition-transform group-hover:scale-105"
       />
-    </a>
+      <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 transition-colors group-hover:bg-slate-900/30">
+        <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-slate-900 opacity-0 shadow-xs transition-opacity group-hover:opacity-100">
+          Lihat Penuh
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -75,6 +92,7 @@ export default function AdminSubmissionDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [adminNotes, setAdminNotes] = React.useState('');
   const [updating, setUpdating] = React.useState(false);
+  const [previewIndex, setPreviewIndex] = React.useState<number | null>(null);
 
   const loadSubmission = React.useCallback(async () => {
     setLoading(true);
@@ -168,8 +186,14 @@ export default function AdminSubmissionDetailPage() {
     }
   };
 
-  const imageFiles = submission?.files?.filter((f) => f.is_image) || [];
-  const otherFiles = submission?.files?.filter((f) => !f.is_image) || [];
+  const allFiles = submission?.files || [];
+  const imageFiles = allFiles.filter((f) => f.is_image);
+  const otherFiles = allFiles.filter((f) => !f.is_image);
+
+  const openFileModal = (fileId: number) => {
+    const idx = allFiles.findIndex((f) => f.id === fileId);
+    if (idx >= 0) setPreviewIndex(idx);
+  };
 
   return (
     <AdminShell>
@@ -267,11 +291,18 @@ export default function AdminSubmissionDetailPage() {
                             key={file.id}
                             className="space-y-2 rounded-xl border border-slate-200 p-2.5"
                           >
-                            <AuthenticatedImagePreview file={file} />
+                            <AuthenticatedImagePreview
+                              file={file}
+                              onClick={() => openFileModal(file.id)}
+                            />
                             <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="truncate font-medium text-slate-700">
+                              <button
+                                type="button"
+                                onClick={() => openFileModal(file.id)}
+                                className="truncate font-medium text-slate-700 hover:text-indigo-600 cursor-pointer"
+                              >
                                 {file.original_name}
-                              </span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleDownloadSingle(file)}
@@ -313,14 +344,24 @@ export default function AdminSubmissionDetailPage() {
                                 </p>
                               </div>
                             </div>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleDownloadSingle(file)}
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                              Unduh
-                            </Button>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => openFileModal(file.id)}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                Lihat
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleDownloadSingle(file)}
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                Unduh
+                              </Button>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -416,6 +457,14 @@ export default function AdminSubmissionDetailPage() {
           </div>
         )}
       </div>
+      <FilePreviewModal
+        open={previewIndex !== null}
+        onClose={() => setPreviewIndex(null)}
+        files={allFiles}
+        initialIndex={previewIndex ?? 0}
+        apiClient={adminApi}
+        endpointPrefix="admin"
+      />
     </AdminShell>
   );
 }

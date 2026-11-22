@@ -108,11 +108,13 @@ class PublicSubmissionController extends Controller
             return ApiResponse::error('File tidak ditemukan di penyimpanan.', 404);
         }
 
+        $canInline = $file->isImage() || $file->mime_type === 'application/pdf';
+
         return $this->fileStorage->streamDownload(
             $file->file_path,
             $file->original_name,
             $disk,
-            $request->boolean('inline') && $file->isImage(),
+            $request->boolean('inline') && $canInline,
             $file->mime_type
         );
     }
