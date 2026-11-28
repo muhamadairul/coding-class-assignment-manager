@@ -37,6 +37,8 @@ export interface SubmissionFile {
 export interface SubmissionHistory {
   id: number;
   submission_id: number;
+  repository_url?: string | null;
+  demo_url?: string | null;
   notes: string | null;
   admin_notes: string | null;
   status: string | null;
@@ -52,6 +54,9 @@ export interface Submission {
   assignment_id: number;
   submitted_at: string;
   status: 'submitted' | 'reviewed' | 'revision_required';
+  score?: number | null;
+  repository_url?: string | null;
+  demo_url?: string | null;
   is_late: boolean;
   timeliness_status: 'on_time' | 'late';
   notes: string | null;
@@ -116,6 +121,17 @@ export interface PaginationMeta {
   last_page: number;
   per_page: number;
   total: number;
+}
+
+export interface StudentImportResult {
+  imported_count: number;
+  skipped_count: number;
+  failed_count: number;
+  errors: {
+    row: number;
+    nis: string;
+    reason: string;
+  }[];
 }
 
 export interface PaginatedResponse<T> {

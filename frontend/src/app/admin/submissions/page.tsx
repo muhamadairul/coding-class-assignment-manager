@@ -2,14 +2,15 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Search, Eye } from 'lucide-react';
+import { Search, Eye, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/layout/admin-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import { ReviewStatusBadge, TimelinessBadge } from '@/components/ui/status-badges';
-import { adminApi, extractApiError } from '@/lib/api';
+import { adminApi, downloadAdminFile, extractApiError } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
 import type {
   Assignment,
@@ -23,6 +24,7 @@ export default function AdminSubmissionsPage() {
   const [assignments, setAssignments] = React.useState<Assignment[]>([]);
   const [meta, setMeta] = React.useState<PaginationMeta | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [exporting, setExporting] = React.useState(false);
 
   const [search, setSearch] = React.useState('');
   const [filterClass, setFilterClass] = React.useState('all');
@@ -71,16 +73,44 @@ export default function AdminSubmissionsPage() {
     return () => clearTimeout(t);
   }, [loadSubmissions]);
 
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadAdminFile(
+        '/admin/submissions/export',
+        'rekap-pengumpulan-nilai.xlsx',
+        {
+          search: search.trim() || undefined,
+          class: filterClass !== 'all' ? filterClass : undefined,
+          assignment_id: filterAssignment !== 'all' ? filterAssignment : undefined,
+          status: filterStatus !== 'all' ? filterStatus : undefined,
+          timeliness: filterTimeliness !== 'all' ? filterTimeliness : undefined,
+        }
+      );
+      toast.success('Rekap pengumpulan & nilai berhasil diekspor ke Excel.');
+    } catch (err) {
+      toast.error(extractApiError(err, 'Gagal mengekspor data pengumpulan.'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <AdminShell>
       <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            Manajemen Pengumpulan Tugas
-          </h2>
-          <p className="text-sm text-slate-500">
-            Periksa file tugas siswa, berikan status Reviewed, atau minta revisi.
-          </p>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+              Manajemen Pengumpulan Tugas
+            </h2>
+            <p className="text-sm text-slate-500">
+              Periksa file &amp; link proyek siswa, beri nilai, atau ekspor rekap ke Excel.
+            </p>
+          </div>
+          <Button variant="outline" disabled={exporting} onClick={handleExportExcel}>
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            {exporting ? 'Mengekspor...' : 'Export Excel'}
+          </Button>
         </div>
 
         <Card>
@@ -169,19 +199,20 @@ export default function AdminSubmissionsPage() {
                     <th className="px-4 py-3">Tanggal</th>
                     <th className="px-4 py-3">Ketepatan</th>
                     <th className="px-4 py-3">Pemeriksaan</th>
+                    <th className="px-4 py-3 text-center">Nilai</th>
                     <th className="px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="px-5 py-10 text-center text-xs text-slate-500">
+                      <td colSpan={9} className="px-5 py-10 text-center text-xs text-slate-500">
                         Memuat data pengumpulan...
                       </td>
                     </tr>
                   ) : items.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-5 py-10 text-center text-xs text-slate-500">
+                      <td colSpan={9} className="px-5 py-10 text-center text-xs text-slate-500">
                         Belum ada pengumpulan tugas sesuai filter.
                       </td>
                     </tr>
@@ -208,6 +239,15 @@ export default function AdminSubmissionsPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <ReviewStatusBadge status={sub.status} />
+                        </td>
+                        <td className="px-4 py-3.5 text-center">
+                          {sub.score !== null && sub.score !== undefined ? (
+                            <Badge variant="emerald" className="font-mono">
+                              {sub.score}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <Link href={`/admin/submissions/${sub.id}`}>

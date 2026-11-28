@@ -6,8 +6,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->middleware('auth:sanctum')->group(function () {
     Route::get('/students', [AdminStudentController::class, 'index']);
+    Route::post('/students', [AdminStudentController::class, 'store']);
+    Route::get('/students/import-template', [AdminStudentController::class, 'downloadTemplate']);
+    Route::post('/students/import', [AdminStudentController::class, 'import']);
     Route::get('/students/{id}', [AdminStudentController::class, 'show'])->whereNumber('id');
     Route::put('/students/{id}', [AdminStudentController::class, 'update'])->whereNumber('id');
+    Route::delete('/students/{id}', [AdminStudentController::class, 'destroy'])->whereNumber('id');
     Route::post('/students/{id}/recovery-token', [AdminStudentController::class, 'issueRecoveryToken'])->whereNumber('id');
     Route::delete('/students/{id}/tokens', [AdminStudentController::class, 'revokeTokens'])->whereNumber('id');
 });

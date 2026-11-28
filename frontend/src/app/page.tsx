@@ -16,6 +16,7 @@ import { StudentShell } from '@/components/layout/student-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ClassTargetBadge } from '@/components/ui/status-badges';
+import { DeadlineCountdown } from '@/components/ui/deadline-countdown';
 import { publicApi } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
 import type { Assignment, PaginatedResponse } from '@/types';
@@ -160,15 +161,16 @@ export default function StudentLandingPage() {
                   className="flex flex-col justify-between transition-shadow hover:shadow-sm"
                 >
                   <CardContent className="p-5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <ClassTargetBadge target={task.class_target} />
-                      {task.deadline && (
-                        <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                          <Clock className="h-3.5 w-3.5" />
-                          {formatDateTime(task.deadline)}
-                        </span>
-                      )}
+                      <DeadlineCountdown deadline={task.deadline} />
                     </div>
+                    {task.deadline && (
+                      <p className="inline-flex items-center gap-1 text-xs text-slate-500">
+                        <Clock className="h-3.5 w-3.5" />
+                        {formatDateTime(task.deadline)}
+                      </p>
+                    )}
                     <h3 className="line-clamp-2 text-base font-semibold text-slate-900">
                       {task.title}
                     </h3>

@@ -12,19 +12,20 @@ import {
   Eye,
   CheckCircle2,
   UserX,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/layout/admin-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/badge';
+import { Badge, Skeleton } from '@/components/ui/badge';
 import {
   AssignmentStatusBadge,
   ClassTargetBadge,
   ReviewStatusBadge,
   TimelinessBadge,
 } from '@/components/ui/status-badges';
-import { adminApi, extractApiError } from '@/lib/api';
+import { adminApi, downloadAdminFile, extractApiError } from '@/lib/api';
 import { cn, formatDateTime } from '@/lib/utils';
 import type { Assignment, Student, Submission } from '@/types';
 
@@ -47,6 +48,23 @@ export default function AdminAssignmentDetailPage() {
   const [statusData, setStatusData] = React.useState<StudentsStatusPayload | null>(null);
   const [tab, setTab] = React.useState<'submitted' | 'not_submitted'>('submitted');
   const [loading, setLoading] = React.useState(true);
+  const [exporting, setExporting] = React.useState(false);
+
+  const handleExportSubmissions = async () => {
+    if (!assignment) return;
+    setExporting(true);
+    try {
+      await downloadAdminFile(
+        `/admin/assignments/${assignment.id}/export-submissions`,
+        `rekap-tugas-${assignment.id}.xlsx`
+      );
+      toast.success('Rekap Excel tugas berhasil diunduh.');
+    } catch (err) {
+      toast.error(extractApiError(err, 'Gagal mengekspor rekap tugas.'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   React.useEffect(() => {
     Promise.all([
@@ -80,12 +98,23 @@ export default function AdminAssignmentDetailPage() {
             Kembali ke Manajemen Tugas
           </Link>
           {assignment && (
-            <Link href={`/admin/assignments/${assignment.id}/edit`}>
-              <Button size="sm" variant="outline">
-                <Pencil className="h-3.5 w-3.5" />
-                Edit Tugas
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={exporting}
+                onClick={handleExportSubmissions}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                {exporting ? 'Mengekspor...' : 'Export Rekap Excel'}
               </Button>
-            </Link>
+              <Link href={`/admin/assignments/${assignment.id}/edit`}>
+                <Button size="sm" variant="outline">
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit Tugas
+                </Button>
+              </Link>
+            </div>
           )}
         </div>
 
@@ -208,6 +237,7 @@ export default function AdminAssignmentDetailPage() {
                             <th className="px-4 py-3">Kelas</th>
                             <th className="px-4 py-3">Waktu</th>
                             <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3 text-center">Nilai</th>
                             <th className="px-5 py-3 text-right">Action</th>
                           </tr>
                         </thead>
@@ -215,7 +245,7 @@ export default function AdminAssignmentDetailPage() {
                           {statusData.submitted_students.length === 0 ? (
                             <tr>
                               <td
-                                colSpan={6}
+                                colSpan={7}
                                 className="px-5 py-8 text-center text-xs text-slate-500"
                               >
                                 Belum ada siswa yang mengumpulkan tugas ini.
@@ -241,6 +271,15 @@ export default function AdminAssignmentDetailPage() {
                                     <TimelinessBadge isLate={is_late} />
                                     <ReviewStatusBadge status={submission.status} />
                                   </div>
+                                </td>
+                                <td className="px-4 py-3 text-center">
+                                  {submission.score !== null && submission.score !== undefined ? (
+                                    <Badge variant="emerald" className="font-mono">
+                                      {submission.score}
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-xs text-slate-400">—</span>
+                                  )}
                                 </td>
                                 <td className="px-5 py-3 text-right">
                                   <Link href={`/admin/submissions/${submission.id}`}>

@@ -9,11 +9,13 @@ import {
   ArrowRight,
   MessageSquare,
   RotateCcw,
+  GitBranch,
+  Globe,
 } from 'lucide-react';
 import { StudentShell } from '@/components/layout/student-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/badge';
+import { Badge, Skeleton } from '@/components/ui/badge';
 import { ReviewStatusBadge, TimelinessBadge } from '@/components/ui/status-badges';
 import { IdentifyStudentModal } from '@/components/student/identify-modal';
 import { extractApiError, publicApi } from '@/lib/api';
@@ -108,22 +110,51 @@ export default function StudentHistoryPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <TimelinessBadge isLate={sub.is_late} />
                         <ReviewStatusBadge status={sub.status} />
+                        {sub.score !== null && sub.score !== undefined && (
+                          <Badge variant="emerald" className="font-mono">
+                            Nilai: {sub.score}/100
+                          </Badge>
+                        )}
                       </div>
                       <h2 className="text-base font-semibold text-slate-900">
                         {sub.assignment?.title}
                       </h2>
-                      <p className="text-xs text-slate-500">
-                        Dikumpulkan:{' '}
-                        <span className="font-mono font-medium text-slate-700">
-                          {formatDateTime(sub.submitted_at)}
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span>
+                          Dikumpulkan:{' '}
+                          <span className="font-mono font-medium text-slate-700">
+                            {formatDateTime(sub.submitted_at)}
+                          </span>
                         </span>
-                        {sub.files && (
-                          <span className="ml-3 inline-flex items-center gap-1">
+                        {sub.files && sub.files.length > 0 && (
+                          <span className="inline-flex items-center gap-1">
                             <FileText className="h-3.5 w-3.5" />
                             {sub.files.length} file
                           </span>
                         )}
-                      </p>
+                        {sub.repository_url && (
+                          <a
+                            href={sub.repository_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
+                          >
+                            <GitBranch className="h-3.5 w-3.5" />
+                            Repository
+                          </a>
+                        )}
+                        {sub.demo_url && (
+                          <a
+                            href={sub.demo_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-emerald-600 hover:underline"
+                          >
+                            <Globe className="h-3.5 w-3.5" />
+                            Demo
+                          </a>
+                        )}
+                      </div>
 
                       {sub.admin_notes && (
                         <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-xs text-indigo-950">

@@ -10,6 +10,7 @@ import {
   Tag,
   Users,
   FileCheck2,
+  Settings,
   LogOut,
   Menu,
   X,
@@ -31,6 +32,7 @@ const adminNav = [
   { href: '/admin/categories', label: 'Kategori Tugas', icon: Tag },
   { href: '/admin/students', label: 'Data Siswa', icon: Users },
   { href: '/admin/submissions', label: 'Pengumpulan', icon: FileCheck2 },
+  { href: '/admin/settings', label: 'Pengaturan Akun', icon: Settings },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {

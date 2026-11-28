@@ -6,7 +6,11 @@ import {
   studentIdentifySchema,
   submissionFormSchema,
 } from '@/lib/validators';
-import { validateClientFile, formatFileSize } from '@/lib/utils';
+import {
+  validateClientFile,
+  formatFileSize,
+  getDeadlineCountdown,
+} from '@/lib/utils';
 import { FileUploader } from '@/components/ui/file-uploader';
 import {
   ReviewStatusBadge,
@@ -38,7 +42,7 @@ describe('Form Validation Schemas', () => {
     expect(invalidClass.success).toBe(false);
   });
 
-  it('validates submission form requires assignment selection', () => {
+  it('validates submission form requires assignment selection and checks optional URLs', () => {
     const missingAssignment = submissionFormSchema.safeParse({
       name: 'Bima Sakti',
       nis: '1026002',
@@ -47,6 +51,25 @@ describe('Form Validation Schemas', () => {
       notes: '',
     });
     expect(missingAssignment.success).toBe(false);
+
+    const invalidRepoUrl = submissionFormSchema.safeParse({
+      name: 'Bima Sakti',
+      nis: '1026002',
+      class: '10',
+      assignment_id: '1',
+      repository_url: 'bukan-url',
+    });
+    expect(invalidRepoUrl.success).toBe(false);
+
+    const validWithLinks = submissionFormSchema.safeParse({
+      name: 'Bima Sakti',
+      nis: '1026002',
+      class: '10',
+      assignment_id: '1',
+      repository_url: 'https://github.com/bima/tugas',
+      demo_url: 'https://tugas-bima.vercel.app',
+    });
+    expect(validWithLinks.success).toBe(true);
   });
 
   it('validates admin login email and password', () => {
@@ -115,5 +138,21 @@ describe('Status Badges Rendering', () => {
     expect(getByText('Terlambat')).toBeInTheDocument();
     expect(getByText('Reviewed')).toBeInTheDocument();
     expect(getByText('Revision Required')).toBeInTheDocument();
+  });
+
+  it('calculates deadline countdown urgency accurately', () => {
+    const baseNow = new Date('2026-11-28T10:00:00Z').getTime();
+
+    const normal = getDeadlineCountdown('2026-12-02T14:00:00Z', baseNow);
+    expect(normal.urgency).toBe('normal');
+    expect(normal.label).toContain('Sisa 4 hari');
+
+    const soon = getDeadlineCountdown('2026-11-28T15:30:00Z', baseNow);
+    expect(soon.urgency).toBe('soon');
+    expect(soon.label).toContain('Sisa 5 jam');
+
+    const overdue = getDeadlineCountdown('2026-11-27T10:00:00Z', baseNow);
+    expect(overdue.urgency).toBe('overdue');
+    expect(overdue.label).toContain('Terlewat');
   });
 });

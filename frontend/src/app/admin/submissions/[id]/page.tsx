@@ -14,13 +14,17 @@ import {
   History,
   User,
   ClipboardList,
+  GitBranch,
+  Globe,
+  ExternalLink,
+  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/layout/admin-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/badge';
+import { Input, Textarea } from '@/components/ui/input';
+import { Badge, Skeleton } from '@/components/ui/badge';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { ReviewStatusBadge, TimelinessBadge } from '@/components/ui/status-badges';
 import { adminApi, extractApiError } from '@/lib/api';
@@ -91,6 +95,7 @@ export default function AdminSubmissionDetailPage() {
   const [submission, setSubmission] = React.useState<Submission | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [adminNotes, setAdminNotes] = React.useState('');
+  const [score, setScore] = React.useState<string>('');
   const [updating, setUpdating] = React.useState(false);
   const [previewIndex, setPreviewIndex] = React.useState<number | null>(null);
 
@@ -102,6 +107,11 @@ export default function AdminSubmissionDetailPage() {
       );
       setSubmission(res.data.data);
       setAdminNotes(res.data.data.admin_notes || '');
+      setScore(
+        res.data.data.score !== null && res.data.data.score !== undefined
+          ? String(res.data.data.score)
+          : ''
+      );
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal memuat detail pengumpulan.'));
     } finally {
@@ -150,11 +160,24 @@ export default function AdminSubmissionDetailPage() {
 
   const handleReview = async () => {
     if (!submission) return;
+    let parsedScore: number | null = null;
+    if (score.trim() !== '') {
+      const num = Number(score);
+      if (!Number.isInteger(num) || num < 0 || num > 100) {
+        toast.error('Nilai harus berupa angka bulat antara 0 sampai 100.');
+        return;
+      }
+      parsedScore = num;
+    }
+
     setUpdating(true);
     try {
       const res = await adminApi.put<{ data: Submission }>(
         `/admin/submissions/${submission.id}/review`,
-        { admin_notes: adminNotes.trim() || null }
+        {
+          score: parsedScore,
+          admin_notes: adminNotes.trim() || null,
+        }
       );
       setSubmission(res.data.data);
       toast.success('Pengumpulan ditandai sebagai Reviewed.');
@@ -231,6 +254,12 @@ export default function AdminSubmissionDetailPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <TimelinessBadge isLate={submission.is_late} />
                     <ReviewStatusBadge status={submission.status} />
+                    {submission.score !== null && submission.score !== undefined && (
+                      <Badge variant="emerald" className="font-mono">
+                        <Award className="h-3 w-3" />
+                        Nilai: {submission.score}/100
+                      </Badge>
+                    )}
                   </div>
                   <CardTitle className="pt-1 text-xl">
                     {submission.assignment?.title}
@@ -261,6 +290,34 @@ export default function AdminSubmissionDetailPage() {
                       Deadline: {formatDateTime(submission.assignment?.deadline)}
                     </p>
                   </div>
+                  {(submission.repository_url || submission.demo_url) && (
+                    <div className="sm:col-span-2 flex flex-wrap gap-2">
+                      {submission.repository_url && (
+                        <a
+                          href={submission.repository_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                        >
+                          <GitBranch className="h-3.5 w-3.5" />
+                          Buka Repository Proyek
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                      {submission.demo_url && (
+                        <a
+                          href={submission.demo_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <Globe className="h-3.5 w-3.5" />
+                          Buka Live Demo / Preview
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  )}
                   {submission.notes && (
                     <div className="sm:col-span-2 rounded-lg bg-slate-50 p-3.5 text-xs text-slate-700">
                       <span className="mb-1 block font-semibold text-slate-500">
@@ -416,6 +473,21 @@ export default function AdminSubmissionDetailPage() {
                   <CardTitle>Pemeriksaan Guru</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                      Nilai Tugas (0 – 100, Opsional)
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={score}
+                      onChange={(e) => setScore(e.target.value)}
+                      placeholder="Contoh: 90"
+                      className="font-mono"
+                    />
+                  </div>
+
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-slate-700">
                       Catatan untuk Siswa

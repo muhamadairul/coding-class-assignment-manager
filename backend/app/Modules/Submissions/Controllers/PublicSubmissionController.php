@@ -60,7 +60,9 @@ class PublicSubmissionController extends Controller
             $student,
             $assignment,
             $request->file('files', []),
-            $request->validated('notes')
+            $request->validated('notes'),
+            $request->validated('repository_url'),
+            $request->validated('demo_url')
         );
 
         return ApiResponse::success([
@@ -80,7 +82,9 @@ class PublicSubmissionController extends Controller
             $submission,
             $student,
             $request->file('files', []),
-            $request->validated('notes')
+            $request->validated('notes'),
+            $request->validated('repository_url'),
+            $request->validated('demo_url')
         );
 
         return ApiResponse::resource(new SubmissionResource($updated), 'Revisi tugas berhasil dikirim.');

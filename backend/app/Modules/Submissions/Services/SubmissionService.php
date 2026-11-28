@@ -22,8 +22,14 @@ class SubmissionService
     /**
      * @param array<int, UploadedFile> $files
      */
-    public function submit(Student $student, Assignment $assignment, array $files, ?string $notes = null): Submission
-    {
+    public function submit(
+        Student $student,
+        Assignment $assignment,
+        array $files,
+        ?string $notes = null,
+        ?string $repositoryUrl = null,
+        ?string $demoUrl = null
+    ): Submission {
         if (! $assignment->isPublished()) {
             throw ValidationException::withMessages([
                 'assignment_id' => ['Tugas ini belum dipublikasikan atau sudah diarsipkan.'],
@@ -36,9 +42,12 @@ class SubmissionService
             ]);
         }
 
-        if (count($files) === 0) {
+        $repoUrl = $repositoryUrl ? trim($repositoryUrl) : null;
+        $liveUrl = $demoUrl ? trim($demoUrl) : null;
+
+        if (count($files) === 0 && ! $repoUrl && ! $liveUrl) {
             throw ValidationException::withMessages([
-                'files' => ['Minimal unggah 1 file tugas.'],
+                'files' => ['Unggah minimal 1 file atau cantumkan minimal 1 link proyek.'],
             ]);
         }
 
@@ -54,7 +63,7 @@ class SubmissionService
 
         if ($existing) {
             if ($existing->status === Submission::STATUS_REVISION_REQUIRED) {
-                return $this->submitRevision($existing, $student, $files, $notes);
+                return $this->submitRevision($existing, $student, $files, $notes, $repoUrl, $liveUrl);
             }
 
             throw ValidationException::withMessages([
@@ -68,7 +77,7 @@ class SubmissionService
                 $uploadedMeta[] = $this->fileStorage->storeSubmissionFile($file, $assignment->id, $student->id);
             }
 
-            return DB::transaction(function () use ($student, $assignment, $uploadedMeta, $notes) {
+            return DB::transaction(function () use ($student, $assignment, $uploadedMeta, $notes, $repoUrl, $liveUrl) {
                 $submittedAt = now();
 
                 $submission = Submission::create([
@@ -76,6 +85,8 @@ class SubmissionService
                     'assignment_id' => $assignment->id,
                     'submitted_at' => $submittedAt,
                     'status' => Submission::STATUS_SUBMITTED,
+                    'repository_url' => $repoUrl,
+                    'demo_url' => $liveUrl,
                     'notes' => $notes,
                 ]);
 
@@ -90,6 +101,8 @@ class SubmissionService
                     'submission_id' => $submission->id,
                     'student_id' => $student->id,
                     'assignment_id' => $assignment->id,
+                    'repository_url' => $repoUrl,
+                    'demo_url' => $liveUrl,
                     'notes' => $notes,
                     'status' => Submission::STATUS_SUBMITTED,
                     'file_count' => count($uploadedMeta),
@@ -110,8 +123,14 @@ class SubmissionService
     /**
      * @param array<int, UploadedFile> $files
      */
-    public function submitRevision(Submission $submission, Student $student, array $files, ?string $notes = null): Submission
-    {
+    public function submitRevision(
+        Submission $submission,
+        Student $student,
+        array $files,
+        ?string $notes = null,
+        ?string $repositoryUrl = null,
+        ?string $demoUrl = null
+    ): Submission {
         if ($submission->student_id !== $student->id) {
             abort(403, 'Anda tidak memiliki izin untuk merevisi pengumpulan milik siswa lain.');
         }
@@ -122,9 +141,12 @@ class SubmissionService
             ]);
         }
 
-        if (count($files) === 0) {
+        $repoUrl = $repositoryUrl !== null ? (trim($repositoryUrl) ?: null) : $submission->repository_url;
+        $liveUrl = $demoUrl !== null ? (trim($demoUrl) ?: null) : $submission->demo_url;
+
+        if (count($files) === 0 && ! $repoUrl && ! $liveUrl) {
             throw ValidationException::withMessages([
-                'files' => ['Minimal unggah 1 file revisi.'],
+                'files' => ['Unggah minimal 1 file revisi atau cantumkan link proyek.'],
             ]);
         }
 
@@ -135,17 +157,20 @@ class SubmissionService
         }
 
         $uploadedMeta = [];
-        $oldFiles = $submission->files()
-            ->get(['file_path', 'disk'])
-            ->map(fn ($f) => ['path' => $f->file_path, 'disk' => $f->disk ?: 'local'])
-            ->all();
+        $replaceFiles = count($files) > 0;
+        $oldFiles = $replaceFiles
+            ? $submission->files()
+                ->get(['file_path', 'disk'])
+                ->map(fn ($f) => ['path' => $f->file_path, 'disk' => $f->disk ?: 'local'])
+                ->all()
+            : [];
 
         try {
             foreach ($files as $file) {
                 $uploadedMeta[] = $this->fileStorage->storeSubmissionFile($file, $submission->assignment_id, $student->id);
             }
 
-            $updated = DB::transaction(function () use ($submission, $student, $uploadedMeta, $notes) {
+            $updated = DB::transaction(function () use ($submission, $student, $uploadedMeta, $replaceFiles, $notes, $repoUrl, $liveUrl) {
                 $submittedAt = now();
 
                 if ($submission->histories()->count() === 0) {
@@ -153,6 +178,8 @@ class SubmissionService
                         'submission_id' => $submission->id,
                         'student_id' => $submission->student_id,
                         'assignment_id' => $submission->assignment_id,
+                        'repository_url' => $submission->repository_url,
+                        'demo_url' => $submission->demo_url,
                         'notes' => $submission->notes,
                         'admin_notes' => $submission->admin_notes,
                         'status' => $submission->status,
@@ -161,18 +188,23 @@ class SubmissionService
                     ]);
                 }
 
-                $submission->files()->delete();
-
-                foreach ($uploadedMeta as $meta) {
-                    SubmissionFile::create([
-                        'submission_id' => $submission->id,
-                        ...$meta,
-                    ]);
+                if ($replaceFiles) {
+                    $submission->files()->delete();
+                    foreach ($uploadedMeta as $meta) {
+                        SubmissionFile::create([
+                            'submission_id' => $submission->id,
+                            ...$meta,
+                        ]);
+                    }
                 }
+
+                $finalFileCount = $replaceFiles ? count($uploadedMeta) : $submission->files()->count();
 
                 $submission->update([
                     'submitted_at' => $submittedAt,
                     'status' => Submission::STATUS_SUBMITTED,
+                    'repository_url' => $repoUrl,
+                    'demo_url' => $liveUrl,
                     'notes' => $notes !== null ? $notes : $submission->notes,
                 ]);
 
@@ -180,17 +212,21 @@ class SubmissionService
                     'submission_id' => $submission->id,
                     'student_id' => $student->id,
                     'assignment_id' => $submission->assignment_id,
+                    'repository_url' => $repoUrl,
+                    'demo_url' => $liveUrl,
                     'notes' => $notes,
                     'admin_notes' => $submission->admin_notes,
                     'status' => Submission::STATUS_SUBMITTED,
-                    'file_count' => count($uploadedMeta),
+                    'file_count' => $finalFileCount,
                     'submitted_at' => $submittedAt,
                 ]);
 
                 return $submission->fresh(['student', 'assignment.category', 'files', 'histories']);
             });
 
-            $this->fileStorage->deleteFiles($oldFiles);
+            if ($replaceFiles && $oldFiles !== []) {
+                $this->fileStorage->deleteFiles($oldFiles);
+            }
 
             return $updated;
         } catch (\Throwable $e) {
@@ -202,10 +238,11 @@ class SubmissionService
         }
     }
 
-    public function markReviewed(Submission $submission, ?string $adminNotes = null): Submission
+    public function markReviewed(Submission $submission, ?string $adminNotes = null, ?int $score = null): Submission
     {
         $submission->update([
             'status' => Submission::STATUS_REVIEWED,
+            'score' => $score,
             'admin_notes' => $adminNotes,
         ]);
 

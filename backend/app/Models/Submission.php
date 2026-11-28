@@ -20,6 +20,9 @@ class Submission extends Model
         'assignment_id',
         'submitted_at',
         'status',
+        'score',
+        'repository_url',
+        'demo_url',
         'notes',
         'admin_notes',
     ];
@@ -28,6 +31,7 @@ class Submission extends Model
     {
         return [
             'submitted_at' => 'datetime',
+            'score' => 'integer',
         ];
     }
 

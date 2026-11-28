@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->middleware('auth:sanctum')->group(function () {
     Route::get('/submissions', [AdminSubmissionController::class, 'index']);
+    Route::get('/submissions/export', [AdminSubmissionController::class, 'export']);
     Route::get('/submissions/{id}', [AdminSubmissionController::class, 'show'])->whereNumber('id');
     Route::put('/submissions/{id}/review', [AdminSubmissionController::class, 'review'])->whereNumber('id');
     Route::put('/submissions/{id}/request-revision', [AdminSubmissionController::class, 'requestRevision'])->whereNumber('id');

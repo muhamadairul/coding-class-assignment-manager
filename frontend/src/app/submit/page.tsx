@@ -13,11 +13,20 @@ import {
   FileText,
   ArrowRight,
   ClipboardList,
+  GitBranch,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { StudentShell } from '@/components/layout/student-shell';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { FileUploader } from '@/components/ui/file-uploader';
@@ -45,7 +54,9 @@ function SubmitFormContent() {
     name: string;
     class: string;
   } | null>(null);
-  const [pendingValues, setPendingValues] = React.useState<SubmissionFormValues | null>(null);
+  const [pendingValues, setPendingValues] = React.useState<SubmissionFormValues | null>(
+    null
+  );
 
   // Success state
   const [successData, setSuccessData] = React.useState<{
@@ -66,6 +77,8 @@ function SubmitFormContent() {
       nis: '',
       class: '10',
       assignment_id: initialAssignmentId,
+      repository_url: '',
+      demo_url: '',
       notes: '',
     },
   });
@@ -96,10 +109,17 @@ function SubmitFormContent() {
       .finally(() => setLoadingAssignments(false));
   }, [selectedClass]);
 
-  const performSubmit = async (values: SubmissionFormValues, confirmExisting = false) => {
+  const performSubmit = async (
+    values: SubmissionFormValues,
+    confirmExisting = false
+  ) => {
     setFileError(null);
-    if (files.length === 0) {
-      setFileError('Minimal unggah 1 file tugas sebelum mengirim.');
+    const hasLink = Boolean(values.repository_url?.trim() || values.demo_url?.trim());
+
+    if (files.length === 0 && !hasLink) {
+      setFileError(
+        'Unggah minimal 1 file tugas atau cantumkan minimal 1 link proyek (Repository / Demo).'
+      );
       return;
     }
 
@@ -112,6 +132,12 @@ function SubmitFormContent() {
       fd.append('nis', values.nis.trim());
       fd.append('class', values.class);
       fd.append('assignment_id', values.assignment_id);
+      if (values.repository_url?.trim()) {
+        fd.append('repository_url', values.repository_url.trim());
+      }
+      if (values.demo_url?.trim()) {
+        fd.append('demo_url', values.demo_url.trim());
+      }
       if (values.notes?.trim()) fd.append('notes', values.notes.trim());
       if (confirmExisting) fd.append('confirm_existing', '1');
       files.forEach((file) => fd.append('files[]', file));
@@ -209,6 +235,44 @@ function SubmitFormContent() {
             </div>
           </div>
 
+          {(submission.repository_url || submission.demo_url) && (
+            <div className="space-y-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Link Proyek Terkirim
+              </h2>
+              <div className="flex flex-col gap-1.5">
+                {submission.repository_url && (
+                  <a
+                    href={submission.repository_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <GitBranch className="h-4 w-4 shrink-0" />
+                      {submission.repository_url}
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                )}
+                {submission.demo_url && (
+                  <a
+                    href={submission.demo_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Globe className="h-4 w-4 shrink-0" />
+                      {submission.demo_url}
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
           {submission.files && submission.files.length > 0 && (
             <div className="space-y-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -258,8 +322,8 @@ function SubmitFormContent() {
         <CardHeader>
           <CardTitle className="text-xl">Form Pengumpulan Tugas</CardTitle>
           <CardDescription>
-            Isi identitas siswa dan unggah file hasil pengerjaan tugas. Kamu dapat mengunggah
-            beberapa gambar sekaligus bersama dokumen atau file ZIP.
+            Isi identitas siswa lalu unggah file hasil pengerjaan atau cantumkan link
+            proyek (GitHub, Vercel, Replit, Figma) — boleh salah satu atau keduanya.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -330,9 +394,48 @@ function SubmitFormContent() {
               )}
             </div>
 
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                  <GitBranch className="h-3.5 w-3.5 text-indigo-600" />
+                  Link Repository (Opsional)
+                </label>
+                <Input
+                  type="url"
+                  placeholder="https://github.com/username/project"
+                  {...register('repository_url')}
+                />
+                {errors.repository_url && (
+                  <p className="mt-1 text-xs text-rose-600">
+                    {errors.repository_url.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                  <Globe className="h-3.5 w-3.5 text-emerald-600" />
+                  Link Live Demo / Figma (Opsional)
+                </label>
+                <Input
+                  type="url"
+                  placeholder="https://project.vercel.app"
+                  {...register('demo_url')}
+                />
+                {errors.demo_url && (
+                  <p className="mt-1 text-xs text-rose-600">
+                    {errors.demo_url.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Upload File Tugas <span className="text-rose-500">*</span>
+                Upload File Tugas{' '}
+                <span className="text-xs font-normal text-slate-500">
+                  (Wajib jika tidak mencantumkan link proyek)
+                </span>
               </label>
               <FileUploader
                 files={files}
@@ -351,7 +454,7 @@ function SubmitFormContent() {
               </label>
               <Textarea
                 rows={3}
-                placeholder="Tambahkan keterangan atau link repositori jika ada..."
+                placeholder="Tambahkan keterangan singkat tentang hasil pengerjaanmu..."
                 {...register('notes')}
               />
               {errors.notes && (
@@ -390,7 +493,7 @@ function SubmitFormContent() {
       >
         {mismatchStudent && pendingValues && (
           <div className="space-y-4">
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-2">
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
               <div className="flex items-center gap-2 font-semibold">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
                 Data Terdaftar di Sistem
@@ -405,7 +508,8 @@ function SubmitFormContent() {
                 Kelas: <strong>Kelas {mismatchStudent.class}</strong>
               </p>
               <p className="text-amber-800">
-                Lanjutkan pengumpulan menggunakan data siswa terdaftar di atas? (Data lama tidak akan ditimpa).
+                Lanjutkan pengumpulan menggunakan data siswa terdaftar di atas? (Data lama
+                tidak akan ditimpa).
               </p>
             </div>
             <div className="flex justify-end gap-2">
@@ -436,7 +540,7 @@ export default function StudentSubmitPage() {
     <StudentShell>
       <React.Suspense
         fallback={
-          <div className="mx-auto max-w-2xl h-96 animate-pulse rounded-xl bg-white border border-slate-200" />
+          <div className="mx-auto h-96 max-w-2xl animate-pulse rounded-xl border border-slate-200 bg-white" />
         }
       >
         <SubmitFormContent />

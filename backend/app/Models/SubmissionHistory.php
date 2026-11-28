@@ -14,6 +14,8 @@ class SubmissionHistory extends Model
         'submission_id',
         'student_id',
         'assignment_id',
+        'repository_url',
+        'demo_url',
         'notes',
         'admin_notes',
         'status',

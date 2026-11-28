@@ -6,19 +6,24 @@ use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\Student;
 use App\Models\Submission;
+use App\Modules\Students\Requests\ImportStudentsRequest;
+use App\Modules\Students\Requests\StoreStudentRequest;
 use App\Modules\Students\Requests\UpdateStudentRequest;
 use App\Modules\Students\Resources\StudentResource;
+use App\Modules\Students\Services\StudentImportService;
 use App\Modules\Students\Services\StudentService;
 use App\Modules\Submissions\Resources\SubmissionHistoryResource;
 use App\Modules\Submissions\Resources\SubmissionResource;
 use App\Shared\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminStudentController extends Controller
 {
     public function __construct(
-        private readonly StudentService $studentService
+        private readonly StudentService $studentService,
+        private readonly StudentImportService $studentImportService
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -134,6 +139,36 @@ class AdminStudentController extends Controller
         $updated = $this->studentService->update($student, $request->validated());
 
         return ApiResponse::resource(new StudentResource($updated), 'Data siswa berhasil diperbarui.');
+    }
+
+    public function store(StoreStudentRequest $request): JsonResponse
+    {
+        $student = $this->studentService->create($request->validated());
+
+        return ApiResponse::resource(new StudentResource($student), 'Data siswa berhasil ditambahkan.', 201);
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        $student = Student::findOrFail($id);
+        $this->studentService->delete($student);
+
+        return ApiResponse::success(null, 'Data siswa berhasil dihapus dengan aman.');
+    }
+
+    public function downloadTemplate(): StreamedResponse
+    {
+        return $this->studentImportService->downloadTemplate();
+    }
+
+    public function import(ImportStudentsRequest $request): JsonResponse
+    {
+        $result = $this->studentImportService->import($request->file('file'));
+
+        return ApiResponse::success(
+            $result,
+            "Import selesai: {$result['imported_count']} ditambahkan, {$result['skipped_count']} dilewati."
+        );
     }
 
     public function issueRecoveryToken(int $id): JsonResponse

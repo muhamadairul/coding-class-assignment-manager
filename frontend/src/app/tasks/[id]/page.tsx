@@ -8,21 +8,26 @@ import {
   Calendar,
   Clock,
   Download,
+  ExternalLink,
+  GitBranch,
+  Globe,
   Paperclip,
   Upload,
   FileText,
   RotateCcw,
   History,
   MessageSquare,
+  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { StudentShell } from '@/components/layout/student-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 import { Badge, Skeleton } from '@/components/ui/badge';
 import { FileUploader } from '@/components/ui/file-uploader';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
+import { DeadlineCountdown } from '@/components/ui/deadline-countdown';
 import {
   ClassTargetBadge,
   ReviewStatusBadge,
@@ -41,6 +46,8 @@ export default function StudentTaskDetailPage() {
 
   // Revision state
   const [revisionFiles, setRevisionFiles] = React.useState<File[]>([]);
+  const [revisionRepoUrl, setRevisionRepoUrl] = React.useState('');
+  const [revisionDemoUrl, setRevisionDemoUrl] = React.useState('');
   const [revisionNotes, setRevisionNotes] = React.useState('');
   const [submittingRevision, setSubmittingRevision] = React.useState(false);
   const [previewIndex, setPreviewIndex] = React.useState<number | null>(null);
@@ -52,7 +59,12 @@ export default function StudentTaskDetailPage() {
       const res = await publicApi.get<{ data: Assignment }>(
         `/public/assignments/${params.id}`
       );
-      setAssignment(res.data.data);
+      const data = res.data.data;
+      setAssignment(data);
+      if (data.student_submission) {
+        setRevisionRepoUrl(data.student_submission.repository_url || '');
+        setRevisionDemoUrl(data.student_submission.demo_url || '');
+      }
     } catch (err) {
       setError(extractApiError(err, 'Tugas tidak ditemukan.'));
     } finally {
@@ -84,14 +96,20 @@ export default function StudentTaskDetailPage() {
   const handleRevisionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignment?.student_submission) return;
-    if (revisionFiles.length === 0) {
-      toast.error('Unggah minimal 1 file revisi.');
+    if (
+      revisionFiles.length === 0 &&
+      !revisionRepoUrl.trim() &&
+      !revisionDemoUrl.trim()
+    ) {
+      toast.error('Unggah minimal 1 file revisi atau cantumkan link proyek.');
       return;
     }
 
     setSubmittingRevision(true);
     try {
       const fd = new FormData();
+      fd.append('repository_url', revisionRepoUrl.trim());
+      fd.append('demo_url', revisionDemoUrl.trim());
       if (revisionNotes.trim()) fd.append('notes', revisionNotes.trim());
       revisionFiles.forEach((f) => fd.append('files[]', f));
 
@@ -151,6 +169,10 @@ export default function StudentTaskDetailPage() {
                     {assignment.student_task_status && (
                       <StudentTaskStatusBadge status={assignment.student_task_status} />
                     )}
+                    <DeadlineCountdown
+                      deadline={assignment.deadline}
+                      isSubmitted={Boolean(assignment.student_submission)}
+                    />
                   </div>
                   <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                     {assignment.title}
@@ -229,6 +251,32 @@ export default function StudentTaskDetailPage() {
                         onChange={setRevisionFiles}
                         disabled={submittingRevision}
                       />
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700">
+                            Link Repository (Opsional)
+                          </label>
+                          <Input
+                            type="url"
+                            value={revisionRepoUrl}
+                            onChange={(e) => setRevisionRepoUrl(e.target.value)}
+                            placeholder="https://github.com/username/project"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700">
+                            Link Live Demo / Figma (Opsional)
+                          </label>
+                          <Input
+                            type="url"
+                            value={revisionDemoUrl}
+                            onChange={(e) => setRevisionDemoUrl(e.target.value)}
+                            placeholder="https://project.vercel.app"
+                          />
+                        </div>
+                      </div>
+
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">
                           Catatan Revisi (Opsional)
@@ -264,7 +312,21 @@ export default function StudentTaskDetailPage() {
                         <ReviewStatusBadge status={assignment.student_submission.status} />
                       </div>
 
-                      <div className="text-xs text-slate-600 space-y-1">
+                      {assignment.student_submission.score !== null &&
+                        assignment.student_submission.score !== undefined && (
+                          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+                            <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                              <Award className="h-4 w-4 text-emerald-600" />
+                              Nilai Tugas
+                            </span>
+                            <span className="font-mono text-lg font-bold text-emerald-700">
+                              {assignment.student_submission.score}
+                              <span className="text-xs font-normal text-emerald-600">/100</span>
+                            </span>
+                          </div>
+                        )}
+
+                      <div className="space-y-1 text-xs text-slate-600">
                         <p>
                           Dikumpulkan pada:{' '}
                           <strong className="text-slate-900">
@@ -281,13 +343,50 @@ export default function StudentTaskDetailPage() {
                         )}
                       </div>
 
+                      {(assignment.student_submission.repository_url ||
+                        assignment.student_submission.demo_url) && (
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-semibold text-slate-700">Link Proyek</p>
+                          <div className="flex flex-col gap-1.5">
+                            {assignment.student_submission.repository_url && (
+                              <a
+                                href={assignment.student_submission.repository_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-indigo-300 hover:text-indigo-700"
+                              >
+                                <span className="flex min-w-0 items-center gap-2 truncate">
+                                  <GitBranch className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                                  <span className="truncate">Repository Proyek</span>
+                                </span>
+                                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              </a>
+                            )}
+                            {assignment.student_submission.demo_url && (
+                              <a
+                                href={assignment.student_submission.demo_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:border-indigo-300 hover:text-indigo-700"
+                              >
+                                <span className="flex min-w-0 items-center gap-2 truncate">
+                                  <Globe className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                  <span className="truncate">Live Demo / Preview</span>
+                                </span>
+                                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       {assignment.student_submission.admin_notes && (
                         <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-xs">
                           <div className="mb-1 flex items-center gap-1.5 font-semibold text-indigo-800">
                             <MessageSquare className="h-3.5 w-3.5" />
                             Catatan Guru
                           </div>
-                          <p className="text-indigo-950 whitespace-pre-line">
+                          <p className="whitespace-pre-line text-indigo-950">
                             {assignment.student_submission.admin_notes}
                           </p>
                         </div>
@@ -334,7 +433,8 @@ export default function StudentTaskDetailPage() {
                           <div className="border-t border-slate-100 pt-3">
                             <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                               <History className="h-3.5 w-3.5" />
-                              Riwayat Pengumpulan ({assignment.student_submission.histories.length})
+                              Riwayat Pengumpulan (
+                              {assignment.student_submission.histories.length})
                             </p>
                             <ul className="space-y-1.5 text-[11px] text-slate-600">
                               {assignment.student_submission.histories.map((h, idx) => (
@@ -343,7 +443,8 @@ export default function StudentTaskDetailPage() {
                                   className="flex items-center justify-between rounded bg-slate-50 px-2.5 py-1.5"
                                 >
                                   <span>
-                                    Percobaan #{assignment.student_submission!.histories!.length - idx}
+                                    Percobaan #
+                                    {assignment.student_submission!.histories!.length - idx}
                                     {h.is_late ? ' (Terlambat)' : ''}
                                   </span>
                                   <span className="font-mono">
@@ -359,7 +460,7 @@ export default function StudentTaskDetailPage() {
                     <div className="space-y-4">
                       <p className="text-sm text-slate-600">
                         Kamu belum mengumpulkan tugas ini. Klik tombol di bawah untuk
-                        mengunggah hasil pekerjaanmu.
+                        mengunggah file atau mencantumkan link proyekmu.
                       </p>
                       <Link href={`/submit?assignment=${assignment.id}`} className="block">
                         <Button className="w-full">
@@ -375,6 +476,7 @@ export default function StudentTaskDetailPage() {
           </div>
         )}
       </div>
+
       <FilePreviewModal
         open={previewIndex !== null}
         onClose={() => setPreviewIndex(null)}

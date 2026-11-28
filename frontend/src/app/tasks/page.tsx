@@ -20,6 +20,7 @@ import {
   ReviewStatusBadge,
   StudentTaskStatusBadge,
 } from '@/components/ui/status-badges';
+import { DeadlineCountdown } from '@/components/ui/deadline-countdown';
 import { IdentifyStudentModal } from '@/components/student/identify-modal';
 import { extractApiError, publicApi } from '@/lib/api';
 import { cn, formatDateTime } from '@/lib/utils';
@@ -275,10 +276,9 @@ export default function StudentTasksPage() {
                     </div>
 
                     <div className="space-y-1.5 pt-1 text-xs text-slate-500">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
-                        <span>
-                          Deadline:{' '}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-slate-400" />
                           <strong
                             className={cn(
                               task.is_overdue && !isSubmitted
@@ -289,10 +289,20 @@ export default function StudentTasksPage() {
                             {formatDateTime(task.deadline)}
                           </strong>
                         </span>
+                        <DeadlineCountdown
+                          deadline={task.deadline}
+                          isSubmitted={isSubmitted}
+                        />
                       </div>
                       {task.student_submission && (
-                        <div className="flex items-center gap-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
                           <ReviewStatusBadge status={task.student_submission.status} />
+                          {task.student_submission.score !== null &&
+                            task.student_submission.score !== undefined && (
+                              <Badge variant="emerald" className="font-mono">
+                                Nilai: {task.student_submission.score}/100
+                              </Badge>
+                            )}
                         </div>
                       )}
                     </div>

@@ -8,19 +8,23 @@ use App\Models\AssignmentCategory;
 use App\Models\Student;
 use App\Modules\Assignments\Requests\StoreAssignmentRequest;
 use App\Modules\Assignments\Requests\UpdateAssignmentRequest;
+use App\Modules\Assignments\Requests\UpdateAssignmentStatusRequest;
 use App\Modules\Assignments\Resources\AssignmentCategoryResource;
 use App\Modules\Assignments\Resources\AssignmentResource;
+use App\Modules\Assignments\Services\AssignmentExportService;
 use App\Modules\Assignments\Services\AssignmentService;
 use App\Modules\Students\Resources\StudentResource;
 use App\Modules\Submissions\Resources\SubmissionResource;
 use App\Shared\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminAssignmentController extends Controller
 {
     public function __construct(
-        private readonly AssignmentService $assignmentService
+        private readonly AssignmentService $assignmentService,
+        private readonly AssignmentExportService $assignmentExportService
     ) {}
 
     public function categories(): JsonResponse
@@ -93,6 +97,59 @@ class AdminAssignmentController extends Controller
         return ApiResponse::paginated($paginator, AssignmentResource::collection($paginator->getCollection()));
     }
 
+    public function export(Request $request): StreamedResponse
+    {
+        $query = Assignment::query()
+            ->with('category')
+            ->withCount('submissions');
+
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where('title', 'ilike', "%{$search}%");
+        }
+        if ($classTarget = $request->query('class_target')) {
+            if ($classTarget !== 'all_filter') {
+                $query->where('class_target', $classTarget);
+            }
+        }
+        if ($categoryId = $request->query('category_id')) {
+            if ($categoryId !== 'all') {
+                $query->where('category_id', (int) $categoryId);
+            }
+        }
+        if ($status = $request->query('status')) {
+            if ($status !== 'all') {
+                $query->where('status', $status);
+            }
+        }
+
+        $assignments = $query->orderByDesc('created_at')->get();
+
+        $studentCountsByClass = Student::query()
+            ->selectRaw('class, COUNT(*) as total')
+            ->groupBy('class')
+            ->pluck('total', 'class');
+        $totalStudents = (int) $studentCountsByClass->sum();
+
+        $assignments->each(function (Assignment $assignment) use ($studentCountsByClass, $totalStudents) {
+            $target = $assignment->class_target;
+            $targetCount = (! $target || $target === Assignment::CLASS_ALL)
+                ? $totalStudents
+                : (int) ($studentCountsByClass[$target] ?? 0);
+
+            $assignment->not_submitted_count = max(0, $targetCount - (int) $assignment->submissions_count);
+        });
+
+        return $this->assignmentExportService->exportAssignments($assignments);
+    }
+
+    public function exportSubmissions(int $id): StreamedResponse
+    {
+        $assignment = Assignment::with('category')->findOrFail($id);
+        $status = $this->assignmentService->getStudentsStatus($assignment);
+
+        return $this->assignmentExportService->exportAssignmentSubmissions($assignment, $status);
+    }
+
     public function store(StoreAssignmentRequest $request): JsonResponse
     {
         $assignment = $this->assignmentService->create(
@@ -149,6 +206,26 @@ class AdminAssignmentController extends Controller
         return ApiResponse::success(
             null,
             'Tugas berhasil dihapus dengan aman. Riwayat pengumpulan siswa tetap tersimpan.'
+        );
+    }
+
+    public function updateStatus(UpdateAssignmentStatusRequest $request, int $id): JsonResponse
+    {
+        $assignment = Assignment::findOrFail($id);
+        $updated = $this->assignmentService->updateStatus($assignment, $request->validated('status'));
+
+        return ApiResponse::resource(new AssignmentResource($updated), 'Status tugas berhasil diperbarui.');
+    }
+
+    public function duplicate(Request $request, int $id): JsonResponse
+    {
+        $assignment = Assignment::findOrFail($id);
+        $copy = $this->assignmentService->duplicate($assignment, $request->user()?->id);
+
+        return ApiResponse::resource(
+            new AssignmentResource($copy),
+            'Tugas berhasil diduplikasi sebagai Draft.',
+            201
         );
     }
 

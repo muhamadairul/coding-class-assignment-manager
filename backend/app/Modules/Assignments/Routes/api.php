@@ -12,10 +12,14 @@ Route::prefix('admin')->middleware('auth:sanctum')->group(function () {
     Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy'])->whereNumber('id');
 
     Route::get('/assignments', [AdminAssignmentController::class, 'index']);
+    Route::get('/assignments/export', [AdminAssignmentController::class, 'export']);
     Route::post('/assignments', [AdminAssignmentController::class, 'store']);
     Route::get('/assignments/{id}', [AdminAssignmentController::class, 'show'])->whereNumber('id');
+    Route::get('/assignments/{id}/export-submissions', [AdminAssignmentController::class, 'exportSubmissions'])->whereNumber('id');
     Route::put('/assignments/{id}', [AdminAssignmentController::class, 'update'])->whereNumber('id');
     Route::post('/assignments/{id}', [AdminAssignmentController::class, 'update'])->whereNumber('id');
+    Route::patch('/assignments/{id}/status', [AdminAssignmentController::class, 'updateStatus'])->whereNumber('id');
+    Route::post('/assignments/{id}/duplicate', [AdminAssignmentController::class, 'duplicate'])->whereNumber('id');
     Route::delete('/assignments/{id}', [AdminAssignmentController::class, 'destroy'])->whereNumber('id');
     Route::get('/assignments/{id}/submissions', [AdminAssignmentController::class, 'submissions'])->whereNumber('id');
     Route::get('/assignments/{id}/students-status', [AdminAssignmentController::class, 'studentsStatus'])->whereNumber('id');

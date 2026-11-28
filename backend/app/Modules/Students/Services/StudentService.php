@@ -102,4 +102,32 @@ class StudentService
 
         return $student->fresh();
     }
+
+    public function create(array $data): Student
+    {
+        $nis = trim($data['nis']);
+        $trashed = Student::onlyTrashed()->where('nis', $nis)->first();
+
+        if ($trashed) {
+            $trashed->restore();
+            $trashed->update([
+                'name' => trim($data['name']),
+                'class' => trim($data['class']),
+            ]);
+
+            return $trashed->fresh();
+        }
+
+        return Student::create([
+            'name' => trim($data['name']),
+            'nis' => $nis,
+            'class' => trim($data['class']),
+        ]);
+    }
+
+    public function delete(Student $student): void
+    {
+        $this->revokeAllTokens($student);
+        $student->delete();
+    }
 }

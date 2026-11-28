@@ -25,6 +25,33 @@ export const bffApi = axios.create({
   withCredentials: true,
 });
 
+export async function downloadAdminFile(
+  path: string,
+  fallbackFilename: string,
+  params?: Record<string, string | number | undefined>
+): Promise<void> {
+  const res = await adminApi.get(path, {
+    params,
+    responseType: 'blob',
+  });
+
+  let filename = fallbackFilename;
+  const disposition = res.headers['content-disposition'];
+  if (typeof disposition === 'string') {
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    if (match?.[1]) {
+      filename = match[1];
+    }
+  }
+
+  const blobUrl = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(blobUrl);
+}
+
 export function extractApiError(
   error: unknown,
   fallback = 'Terjadi kesalahan. Silakan coba lagi.'

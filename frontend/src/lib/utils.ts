@@ -85,3 +85,57 @@ export function validateClientFile(file: File): string | null {
   }
   return null;
 }
+
+export function getDeadlineCountdown(
+  iso?: string | null,
+  nowMs: number = Date.now()
+): {
+  label: string;
+  urgency: 'normal' | 'soon' | 'overdue' | 'none';
+} {
+  if (!iso) {
+    return { label: 'Tanpa batas waktu', urgency: 'none' };
+  }
+  const target = new Date(iso).getTime();
+  if (Number.isNaN(target)) {
+    return { label: '—', urgency: 'none' };
+  }
+
+  const diffMs = target - nowMs;
+  if (diffMs <= 0) {
+    const pastHours = Math.floor(Math.abs(diffMs) / (1000 * 60 * 60));
+    if (pastHours < 24) {
+      return { label: `Terlewat ${Math.max(1, pastHours)} jam lalu`, urgency: 'overdue' };
+    }
+    const pastDays = Math.floor(pastHours / 24);
+    return { label: `Terlewat ${pastDays} hari lalu`, urgency: 'overdue' };
+  }
+
+  const totalMinutes = Math.floor(diffMs / (1000 * 60));
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days >= 2) {
+    return {
+      label: `Sisa ${days} hari ${hours} jam`,
+      urgency: 'normal',
+    };
+  }
+  if (days === 1) {
+    return {
+      label: `Sisa 1 hari ${hours} jam`,
+      urgency: 'soon',
+    };
+  }
+  if (hours >= 1) {
+    return {
+      label: `Sisa ${hours} jam ${minutes} mnt`,
+      urgency: 'soon',
+    };
+  }
+  return {
+    label: `Sisa ${Math.max(1, minutes)} menit`,
+    urgency: 'soon',
+  };
+}

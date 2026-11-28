@@ -12,6 +12,8 @@ class SubmissionHistoryResource extends JsonResource
         return [
             'id' => $this->id,
             'submission_id' => $this->submission_id,
+            'repository_url' => $this->repository_url,
+            'demo_url' => $this->demo_url,
             'notes' => $this->notes,
             'admin_notes' => $this->admin_notes,
             'status' => $this->status,

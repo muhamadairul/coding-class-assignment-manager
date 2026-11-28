@@ -2,27 +2,38 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Plus, Search, Eye, Pencil, Trash2 } from 'lucide-react';
+import {
+  Plus,
+  Search,
+  Eye,
+  Pencil,
+  Trash2,
+  Copy,
+  FileSpreadsheet,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/layout/admin-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
-import {
-  AssignmentStatusBadge,
-  ClassTargetBadge,
-} from '@/components/ui/status-badges';
-import { adminApi, extractApiError } from '@/lib/api';
-import { formatDateTime } from '@/lib/utils';
-import type { Assignment, AssignmentCategory, PaginatedResponse, PaginationMeta } from '@/types';
 import { Badge } from '@/components/ui/badge';
+import { ClassTargetBadge } from '@/components/ui/status-badges';
+import { adminApi, downloadAdminFile, extractApiError } from '@/lib/api';
+import { cn, formatDateTime } from '@/lib/utils';
+import type {
+  Assignment,
+  AssignmentCategory,
+  PaginatedResponse,
+  PaginationMeta,
+} from '@/types';
 
 export default function AdminAssignmentsPage() {
   const [items, setItems] = React.useState<Assignment[]>([]);
   const [categories, setCategories] = React.useState<AssignmentCategory[]>([]);
   const [meta, setMeta] = React.useState<PaginationMeta | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [exporting, setExporting] = React.useState(false);
 
   const [search, setSearch] = React.useState('');
   const [classTarget, setClassTarget] = React.useState('all_filter');
@@ -33,6 +44,7 @@ export default function AdminAssignmentsPage() {
 
   const [deleteTarget, setDeleteTarget] = React.useState<Assignment | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [busyId, setBusyId] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     adminApi
@@ -44,18 +56,21 @@ export default function AdminAssignmentsPage() {
   const loadData = React.useCallback(async () => {
     setLoading(true);
     try {
-      const res = await adminApi.get<PaginatedResponse<Assignment>>('/admin/assignments', {
-        params: {
-          search: search.trim() || undefined,
-          class_target: classTarget !== 'all_filter' ? classTarget : undefined,
-          category_id: categoryId !== 'all' ? categoryId : undefined,
-          status: status !== 'all' ? status : undefined,
-          sort_by: sortBy,
-          sort_dir: 'desc',
-          page,
-          per_page: 10,
-        },
-      });
+      const res = await adminApi.get<PaginatedResponse<Assignment>>(
+        '/admin/assignments',
+        {
+          params: {
+            search: search.trim() || undefined,
+            class_target: classTarget !== 'all_filter' ? classTarget : undefined,
+            category_id: categoryId !== 'all' ? categoryId : undefined,
+            status: status !== 'all' ? status : undefined,
+            sort_by: sortBy,
+            sort_dir: 'desc',
+            page,
+            per_page: 10,
+          },
+        }
+      );
       setItems(res.data.data);
       setMeta(res.data.meta);
     } catch (err) {
@@ -69,6 +84,59 @@ export default function AdminAssignmentsPage() {
     const t = setTimeout(() => loadData(), 200);
     return () => clearTimeout(t);
   }, [loadData]);
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadAdminFile('/admin/assignments/export', 'daftar-tugas.xlsx', {
+        search: search.trim() || undefined,
+        class_target: classTarget !== 'all_filter' ? classTarget : undefined,
+        category_id: categoryId !== 'all' ? categoryId : undefined,
+        status: status !== 'all' ? status : undefined,
+      });
+      toast.success('File Excel daftar tugas berhasil diunduh.');
+    } catch (err) {
+      toast.error(extractApiError(err, 'Gagal mengekspor daftar tugas.'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleQuickStatusChange = async (
+    assignment: Assignment,
+    nextStatus: 'draft' | 'published' | 'archived'
+  ) => {
+    if (assignment.status === nextStatus) return;
+    setBusyId(assignment.id);
+    try {
+      await adminApi.patch(`/admin/assignments/${assignment.id}/status`, {
+        status: nextStatus,
+      });
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === assignment.id ? { ...it, status: nextStatus } : it
+        )
+      );
+      toast.success(`Status tugas diubah menjadi ${nextStatus}.`);
+    } catch (err) {
+      toast.error(extractApiError(err, 'Gagal memperbarui status tugas.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDuplicate = async (assignment: Assignment) => {
+    setBusyId(assignment.id);
+    try {
+      await adminApi.post(`/admin/assignments/${assignment.id}/duplicate`);
+      toast.success('Tugas berhasil diduplikasi sebagai Draft.');
+      await loadData();
+    } catch (err) {
+      toast.error(extractApiError(err, 'Gagal menduplikasi tugas.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -94,15 +162,25 @@ export default function AdminAssignmentsPage() {
               Manajemen Tugas
             </h2>
             <p className="text-sm text-slate-500">
-              Buat, publikasikan, dan pantau progres pengumpulan seluruh tugas coding.
+              Buat, duplikasi, ubah status cepat, dan ekspor daftar tugas ke Excel.
             </p>
           </div>
-          <Link href="/admin/assignments/create">
-            <Button>
-              <Plus className="h-4 w-4" />
-              Buat Tugas Baru
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={exporting}
+              onClick={handleExportExcel}
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+              {exporting ? 'Mengekspor...' : 'Export Excel'}
             </Button>
-          </Link>
+            <Link href="/admin/assignments/create">
+              <Button>
+                <Plus className="h-4 w-4" />
+                Buat Tugas Baru
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {/* Filters */}
@@ -190,20 +268,26 @@ export default function AdminAssignmentsPage() {
                     <th className="px-4 py-3">Deadline</th>
                     <th className="px-4 py-3 text-center">Sudah</th>
                     <th className="px-4 py-3 text-center">Belum</th>
-                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Status Cepat</th>
                     <th className="px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-500">
+                      <td
+                        colSpan={7}
+                        className="px-5 py-10 text-center text-xs text-slate-500"
+                      >
                         Memuat daftar tugas...
                       </td>
                     </tr>
                   ) : items.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-500">
+                      <td
+                        colSpan={7}
+                        className="px-5 py-10 text-center text-xs text-slate-500"
+                      >
                         Belum ada tugas yang sesuai filter.
                       </td>
                     </tr>
@@ -239,15 +323,46 @@ export default function AdminAssignmentsPage() {
                           {item.not_submitted_count ?? 0}
                         </td>
                         <td className="px-4 py-3.5">
-                          <AssignmentStatusBadge status={item.status} />
+                          <select
+                            value={item.status}
+                            disabled={busyId === item.id}
+                            onChange={(e) =>
+                              handleQuickStatusChange(
+                                item,
+                                e.target.value as 'draft' | 'published' | 'archived'
+                              )
+                            }
+                            aria-label={`Ubah status ${item.title}`}
+                            className={cn(
+                              'rounded-full border px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer',
+                              item.status === 'published'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : item.status === 'archived'
+                                  ? 'border-slate-200 bg-slate-100 text-slate-600'
+                                  : 'border-amber-200 bg-amber-50 text-amber-700'
+                            )}
+                          >
+                            <option value="draft">Draft</option>
+                            <option value="published">Published</option>
+                            <option value="archived">Archived</option>
+                          </select>
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-1">
                             <Link href={`/admin/assignments/${item.id}`}>
                               <Button size="icon" variant="ghost" title="Detail">
                                 <Eye className="h-4 w-4" />
                               </Button>
                             </Link>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title="Duplikat Tugas"
+                              disabled={busyId === item.id}
+                              onClick={() => handleDuplicate(item)}
+                            >
+                              <Copy className="h-4 w-4" />
+                            </Button>
                             <Link href={`/admin/assignments/${item.id}/edit`}>
                               <Button size="icon" variant="ghost" title="Edit">
                                 <Pencil className="h-4 w-4" />
@@ -274,7 +389,8 @@ export default function AdminAssignmentsPage() {
             {meta && meta.last_page > 1 && (
               <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
                 <span>
-                  Halaman {meta.current_page} dari {meta.last_page} (Total {meta.total} tugas)
+                  Halaman {meta.current_page} dari {meta.last_page} (Total{' '}
+                  {meta.total} tugas)
                 </span>
                 <div className="flex gap-2">
                   <Button

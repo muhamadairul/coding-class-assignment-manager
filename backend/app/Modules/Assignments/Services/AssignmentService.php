@@ -126,6 +126,31 @@ class AssignmentService
         });
     }
 
+    public function updateStatus(Assignment $assignment, string $status): Assignment
+    {
+        $assignment->update(['status' => $status]);
+
+        return $assignment->fresh('category');
+    }
+
+    public function duplicate(Assignment $assignment, ?int $createdBy = null): Assignment
+    {
+        $newTitle = Str::limit($assignment->title.' (Salinan)', 250, '');
+
+        return Assignment::create([
+            'category_id' => $assignment->category_id,
+            'created_by' => $createdBy ?? $assignment->created_by,
+            'title' => $newTitle,
+            'slug' => $this->generateUniqueSlug($newTitle),
+            'description' => $assignment->description,
+            'instructions' => $assignment->instructions,
+            'class_target' => $assignment->class_target,
+            'start_date' => $assignment->start_date,
+            'deadline' => $assignment->deadline,
+            'status' => Assignment::STATUS_DRAFT,
+        ])->load('category');
+    }
+
     public function getStudentsStatus(Assignment $assignment): array
     {
         $studentsQuery = Student::query()->orderBy('class')->orderBy('name');

@@ -34,8 +34,19 @@ export const studentIdentifySchema = z.object({
 
 export type StudentIdentifyValues = z.infer<typeof studentIdentifySchema>;
 
+const optionalUrlSchema = z
+  .string()
+  .trim()
+  .optional()
+  .refine(
+    (val) => !val || /^https?:\/\/.+/i.test(val),
+    'URL harus diawali http:// atau https://'
+  );
+
 export const submissionFormSchema = studentIdentifySchema.extend({
   assignment_id: z.string().min(1, 'Pilih tugas yang akan dikumpulkan'),
+  repository_url: optionalUrlSchema,
+  demo_url: optionalUrlSchema,
   notes: z.string().max(2000, 'Catatan maksimal 2000 karakter').optional(),
 });
 
