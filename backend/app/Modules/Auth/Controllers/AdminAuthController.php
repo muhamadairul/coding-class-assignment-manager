@@ -15,7 +15,8 @@ class AdminAuthController extends Controller
 {
     public function login(LoginRequest $request): JsonResponse
     {
-        $user = User::where('email', $request->validated('email'))->first();
+        $email = mb_strtolower(trim((string) $request->validated('email')));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
         if (! $user || ! Hash::check($request->validated('password'), $user->password)) {
             return ApiResponse::error('Email atau password salah.', 401);

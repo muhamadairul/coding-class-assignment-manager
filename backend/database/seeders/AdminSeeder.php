@@ -10,11 +10,13 @@ class AdminSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = env('ADMIN_DEFAULT_EMAIL', 'admin@codingclass.local');
-        $name = env('ADMIN_DEFAULT_NAME', 'Guru Coding');
-        $password = env('ADMIN_DEFAULT_PASSWORD', 'AdminCoding123!');
+        $email = mb_strtolower(trim((string) env('ADMIN_DEFAULT_EMAIL', 'admin@codingclass.local')));
+        $name = trim((string) env('ADMIN_DEFAULT_NAME', 'Guru Coding'));
+        $password = (string) env('ADMIN_DEFAULT_PASSWORD', 'AdminCoding123!');
 
-        User::updateOrCreate(
+        // Gunakan firstOrCreate agar perubahan password manual di database
+        // tidak tertimpa saat container Render restart / cold start.
+        User::firstOrCreate(
             ['email' => $email],
             [
                 'name' => $name,
