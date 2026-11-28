@@ -7,6 +7,7 @@ import {
   Code2,
   LayoutDashboard,
   ClipboardList,
+  Tag,
   Users,
   FileCheck2,
   LogOut,
@@ -27,6 +28,7 @@ import type { AdminUser } from '@/types';
 const adminNav = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/assignments', label: 'Manajemen Tugas', icon: ClipboardList },
+  { href: '/admin/categories', label: 'Kategori Tugas', icon: Tag },
   { href: '/admin/students', label: 'Data Siswa', icon: Users },
   { href: '/admin/submissions', label: 'Pengumpulan', icon: FileCheck2 },
 ];

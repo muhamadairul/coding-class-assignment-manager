@@ -1,11 +1,16 @@
 <?php
 
 use App\Modules\Assignments\Controllers\AdminAssignmentController;
+use App\Modules\Assignments\Controllers\AdminCategoryController;
 use App\Modules\Assignments\Controllers\PublicAssignmentController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->middleware('auth:sanctum')->group(function () {
-    Route::get('/categories', [AdminAssignmentController::class, 'categories']);
+    Route::get('/categories', [AdminCategoryController::class, 'index']);
+    Route::post('/categories', [AdminCategoryController::class, 'store']);
+    Route::put('/categories/{id}', [AdminCategoryController::class, 'update'])->whereNumber('id');
+    Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy'])->whereNumber('id');
+
     Route::get('/assignments', [AdminAssignmentController::class, 'index']);
     Route::post('/assignments', [AdminAssignmentController::class, 'store']);
     Route::get('/assignments/{id}', [AdminAssignmentController::class, 'show'])->whereNumber('id');

@@ -14,6 +14,9 @@ class AssignmentCategoryResource extends JsonResource
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
+            'assignments_count' => $this->when(isset($this->assignments_count), (int) ($this->assignments_count ?? 0)),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }
 }
